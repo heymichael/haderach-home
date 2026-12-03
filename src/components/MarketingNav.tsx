@@ -23,6 +23,98 @@ function ChevronDown({ className }: { className?: string }) {
   )
 }
 
+function useMinWidth(px: number) {
+  const query = `(min-width: ${px}px)`
+  const [matches, setMatches] = useState(() =>
+    typeof window === "undefined" ? true : window.matchMedia(query).matches,
+  )
+
+  useEffect(() => {
+    const media = window.matchMedia(query)
+    const update = () => setMatches(media.matches)
+    update()
+    media.addEventListener("change", update)
+    return () => media.removeEventListener("change", update)
+  }, [query])
+
+  return matches
+}
+
+function ContactMenu({
+  open,
+  align,
+  onToggle,
+}: {
+  open: boolean
+  align: "left" | "right"
+  onToggle: () => void
+}) {
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="true"
+        aria-controls="contact-menu"
+        onClick={onToggle}
+        className="text-sm text-foreground-muted transition-colors hover:text-foreground"
+      >
+        Contact
+      </button>
+      {open && (
+        <div
+          id="contact-menu"
+          aria-label="Contact"
+          className={`absolute top-full z-50 mt-2 w-72 rounded-lg border border-border bg-background p-4 shadow-lg ${
+            align === "right" ? "right-0" : "left-0"
+          }`}
+        >
+          <p className="text-xs font-medium uppercase tracking-widest text-foreground-muted">
+            Contact
+          </p>
+          <p className="mt-3 text-sm font-medium text-foreground">
+            {CONTACT.name}
+          </p>
+          <a
+            href={CONTACT.mapHref}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-2 block text-sm leading-relaxed text-foreground-muted transition-colors hover:text-foreground"
+          >
+            {CONTACT.street}
+            <br />
+            {CONTACT.city}
+          </a>
+          <a
+            href={CONTACT.phoneHref}
+            className="mt-2 block text-sm text-foreground-muted transition-colors hover:text-foreground"
+          >
+            {CONTACT.phone}
+          </a>
+          <a
+            href={CONTACT.emailHref}
+            className="mt-1 block text-sm text-foreground-muted transition-colors hover:text-foreground"
+          >
+            {CONTACT.email}
+          </a>
+        </div>
+      )}
+    </div>
+  )
+}
+
+const CONTACT = {
+  name: "Haderach LLC",
+  street: "1401 21st St, Ste R",
+  city: "Sacramento, CA 95811",
+  phone: "(707) 600-6238",
+  phoneHref: "tel:+17076006238",
+  email: "hello@haderach.ai",
+  emailHref: "mailto:hello@haderach.ai",
+  mapHref:
+    "https://maps.google.com/?q=1401+21st+St,+Ste+R,+Sacramento,+CA+95811",
+}
+
 export function MarketingNav({
   onSignIn,
   showInvestors = false,
@@ -31,24 +123,37 @@ export function MarketingNav({
   showInvestors?: boolean
 }) {
   const [productsOpen, setProductsOpen] = useState(false)
-  const dropdownRef = useRef<HTMLDivElement>(null)
+  const [contactOpen, setContactOpen] = useState(false)
+  const desktopNav = useMinWidth(640)
+  const menuRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
+    function closeMenus() {
+      setProductsOpen(false)
+      setContactOpen(false)
+    }
     function handleClickOutside(e: MouseEvent) {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(e.target as Node)
-      ) {
-        setProductsOpen(false)
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        closeMenus()
       }
     }
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === "Escape") closeMenus()
+    }
     document.addEventListener("mousedown", handleClickOutside)
-    return () => document.removeEventListener("mousedown", handleClickOutside)
+    document.addEventListener("keydown", handleKey)
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside)
+      document.removeEventListener("keydown", handleKey)
+    }
   }, [])
 
   return (
     <header className="sticky top-0 z-50 w-full bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-      <nav className="mx-auto flex h-16 max-w-6xl items-center px-8">
+      <nav
+        className="mx-auto flex h-16 max-w-6xl items-center px-8"
+        ref={menuRef}
+      >
         <Link to="/" className="shrink-0">
           <img
             className="h-10 w-auto"
@@ -58,9 +163,15 @@ export function MarketingNav({
         </Link>
 
         <div className="hidden flex-1 items-center justify-center gap-6 sm:flex">
-          <div className="relative" ref={dropdownRef}>
+          <div className="relative">
             <button
-              onClick={() => setProductsOpen(!productsOpen)}
+              type="button"
+              aria-expanded={productsOpen}
+              aria-haspopup="true"
+              onClick={() => {
+                setProductsOpen(!productsOpen)
+                setContactOpen(false)
+              }}
               className="inline-flex items-center gap-1 text-sm text-foreground-muted transition-colors hover:text-foreground"
             >
               Products
@@ -105,9 +216,29 @@ export function MarketingNav({
           >
             Careers
           </Link>
+          {desktopNav && (
+            <ContactMenu
+              open={contactOpen}
+              align="left"
+              onToggle={() => {
+                setContactOpen(!contactOpen)
+                setProductsOpen(false)
+              }}
+            />
+          )}
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="ml-auto flex items-center gap-4 sm:ml-0">
+          {!desktopNav && (
+            <ContactMenu
+              open={contactOpen}
+              align="right"
+              onToggle={() => {
+                setContactOpen(!contactOpen)
+                setProductsOpen(false)
+              }}
+            />
+          )}
           {showInvestors && (
             <Link
               to="/investors"
